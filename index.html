@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face N.A. Hole v.1.2.0</title>
+    <style>
+        :root {
+            --bg-color: #050505;
+            --panel-bg: rgba(25, 25, 25, 0.95);
+            --text-color: #eee;
+            --accent: #3498db;
+            --accent-active: #f1c40f;
+            --border: 1px solid rgba(255,255,255,0.15);
+            --radius: 8px;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            user-select: none;
+        }
+
+        /* --- DRAGGABLE UI PANEL --- */
+        #uiPanel {
+            position: absolute;
+            top: 20px; 
+            left: 50%;
+            transform: translateX(-50%) scale(1);
+            transform-origin: top center;
+            width: 420px;
+            background: var(--panel-bg);
+            border: var(--border);
+            border-radius: var(--radius);
+            box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+            display: flex;
+            flex-direction: column;
+            z-index: 1000;
+            transition: height 0.2s;
+        }
+
+        /* HEADER */
+        .panel-header {
+            padding: 8px 12px;
+            background: rgba(255,255,255,0.05);
+            border-bottom: var(--border);
+            border-radius: var(--radius) var(--radius) 0 0;
+            cursor: move;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .app-title { font-weight: 800; font-size: 0.8rem; letter-spacing: 1px; color: #888; text-transform: uppercase; display: flex; align-items: baseline; gap: 5px; }
+        .ver-tag { font-size: 0.6em; opacity: 0.5; font-weight: normal; letter-spacing: 0; }
+        
+        .header-controls { display: flex; gap: 8px; align-items: center; }
+        .ui-btn {
+            background: #333; border: 1px solid #555; color: #fff;
+            font-size: 0.7rem; padding: 2px 8px; border-radius: 4px; cursor: pointer;
+            font-family: monospace; height: 20px; display: flex; align-items: center; justify-content: center;
+        }
+        .ui-btn:hover { background: #555; }
+        .ui-btn:active { background: #666; }
+        .ui-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+        /* NAV BAR */
+        .nav-bar {
+            display: flex; padding: 10px; gap: 5px; border-bottom: var(--border); justify-content: space-between;
+        }
+        .nav-btn {
+            flex: 1; height: 40px; background: transparent; border: 1px solid transparent; border-radius: 6px; cursor: pointer;
+            fill: #777; transition: 0.1s; display: flex; align-items: center; justify-content: center; position: relative;
+        }
+        .nav-btn:hover { background: rgba(255,255,255,0.1); fill: #fff; }
+        .nav-btn.active { background: rgba(52, 152, 219, 0.15); fill: var(--accent); border-color: var(--accent); }
+        .nav-btn svg { width: 22px; height: 22px; }
+        .key-badge { position: absolute; bottom: 2px; right: 2px; font-size: 0.55rem; color: rgba(255,255,255,0.4); font-family: monospace; font-weight: bold; }
+
+        /* CONTENT */
+        .content-area { padding: 15px; min-height: 120px; }
+        .tab-view { display: none; flex-direction: column; gap: 12px; }
+        .tab-view.active { display: flex; }
+
+        /* ROWS */
+        .control-row { display: flex; flex-direction: column; gap: 4px; }
+        .row-header { display: flex; justify-content: space-between; font-size: 0.75rem; color: #aaa; }
+        .slider-wrap { display: flex; align-items: center; gap: 10px; }
+        
+        input[type="range"] { flex: 1; height: 4px; background: #444; border-radius: 2px; -webkit-appearance: none; cursor: pointer; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; background: #ccc; border-radius: 50%; }
+        input[type="range"]::-webkit-slider-thumb:hover { background: var(--accent); }
+        
+        #joyScale::-webkit-slider-thumb { background: #e1b12c; width: 16px; height: 16px; border: 2px solid #222; }
+
+        input[type="number"] { width: 45px; background: #222; border: 1px solid #444; color: var(--accent); border-radius: 3px; font-size: 0.75rem; text-align: right; padding: 2px; }
+
+        /* BUTTONS */
+        .action-btn { background: #333; color: white; border: none; padding: 8px; border-radius: 4px; cursor: pointer; font-size: 0.8rem; width: 100%; display: flex; justify-content: center; align-items: center; gap: 8px; }
+        .action-btn.primary { background: var(--accent); font-weight: bold; }
+        .action-btn:hover { filter: brightness(1.2); }
+
+        /* STATUS BAR */
+        .status-bar { padding: 6px 12px; background: rgba(0,0,0,0.3); border-top: var(--border); font-size: 0.75rem; color: #ecf0f1; border-radius: 0 0 var(--radius) var(--radius); min-height: 20px; display: flex; align-items: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .status-highlight { color: var(--accent-active); margin-right: 5px; font-weight: bold; }
+
+        /* CANVAS */
+        #canvasContainer { width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; background-image: radial-gradient(#222 1px, transparent 1px); background-size: 20px 20px; cursor: default; overflow: hidden; }
+        canvas { background-image: linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%); background-size: 20px 20px; background-color: #fff; box-shadow: 0 0 80px black; }
+
+        /* BRUSH & CURSORS */
+        #brushCursor { position: fixed; pointer-events: none; z-index: 9999; display: none; border-radius: 50%; transform: translate(-50%, -50%); border: 1px solid rgba(255,255,255,0.8); box-shadow: 0 0 3px rgba(0,0,0,0.8); }
+        #brushInner { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); border-radius: 50%; background: rgba(255, 50, 50, 0.15); width: 100%; height: 100%; }
+
+        /* HELP PANEL */
+        #helpPanel {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(1);
+            width: 350px; background: var(--panel-bg); border: var(--border); border-radius: var(--radius);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.9); z-index: 2000; padding: 20px;
+            display: none; flex-direction: column; gap: 15px; color: #ccc;
+        }
+        #helpPanel h3 { margin: 0 0 10px 0; color: #fff; font-size: 1rem; border-bottom: 1px solid #444; padding-bottom: 8px; }
+        .step-item { display: flex; gap: 10px; font-size: 0.8rem; align-items: flex-start; }
+        .step-num { color: var(--accent); font-weight: bold; min-width: 20px; }
+        .step-desc strong { color: #fff; }
+
+        /* COPYRIGHT */
+        .copyright {
+            position: fixed; bottom: 20px; left: 20px; width: auto; max-width: 300px; font-family: monospace; 
+            font-size: 10px; color: rgba(255,255,255,0.3); pointer-events: none; text-shadow: 1px 1px 2px #000; z-index: 99999; line-height: 1.3;
+        }
+        
+        /* ZOOM WIDGET */
+        .zoom-widget { 
+            position: fixed; bottom: 15px; right: 15px; 
+            background: var(--panel-bg); border: var(--border); border-radius: 20px; padding: 5px 15px; 
+            display: flex; gap: 10px; align-items: center; font-size: 0.75rem; z-index: 100;
+            transform-origin: bottom right; 
+        }
+
+        /* DRAG DROP */
+        #dropOverlay { position: fixed; inset:0; background:rgba(0,0,0,0.9); z-index:9999; display:none; }
+        .drop-zones { display:flex; width:100%; height:100%; }
+        .drop-zone { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; border:5px dashed #555; margin:50px; border-radius:20px; color:#fff; font-size:2rem; transition:0.2s; }
+        .drop-zone.active { transform:scale(1.02); border-color:var(--accent); background:rgba(52, 152, 219, 0.1); }
+        .drop-zone span { font-size: 1rem; opacity: 0.7; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="uiPanel">
+    <div class="panel-header" id="dragHandle" onmouseenter="tip('Flyt menu (Venstreklik)')" onmouseleave="defTip()">
+        <span class="app-title">Face N.A. Hole <span class="ver-tag">v.1.2.0</span></span>
+        <div class="header-controls">
+            <button class="ui-btn" id="undoBtn" onmouseenter="tip('Fortryd (Ctrl+Z)')" onmouseleave="defTip()">↶</button>
+            <button class="ui-btn" id="redoBtn" onmouseenter="tip('Annuller fortryd (Ctrl+Y)')" onmouseleave="defTip()">↷</button>
+            <div style="width:2px;"></div>
+            <button class="ui-btn" id="tipsBtn" title="Toggle Tips" onmouseenter="tip('Vis/Skjul tips')" onmouseleave="defTip()">💡</button>
+            <button class="ui-btn" id="helpBtn" title="Guide" onmouseenter="tip('Guide/Hjælp (?)')" onmouseleave="defTip()">?</button>
+            <div style="width:2px;"></div>
+            <button class="ui-btn" id="uiScaleBtn" onmouseenter="tip('Skift UI størrelse (Tab)')" onmouseleave="defTip()">1.0x</button>
+        </div>
+    </div>
+
+    <!-- REORDERED NAV BAR: I, Spc, E, B, C, D -->
+    <div class="nav-bar">
+        <button class="nav-btn active" id="nav-files" onclick="setMode('files')" onmouseenter="tip('Importer Billeder (I)')" onmouseleave="defTip()">
+            <svg viewBox="0 0 24 24"><path d="M20,6h-8l-2-2H4C2.9,4,2.01,4.9,2.01,6L2,18c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V8C22,6.9,21.1,6,20,6z M14,14h-3v3h-2v-3H6v-2h3V9h2v3h3V14z"/></svg><span class="key-badge">I</span>
+        </button>
+        <button class="nav-btn" id="nav-pan" onclick="setMode('pan')" onmouseenter="tip('Panorer (Mellemrum)')" onmouseleave="defTip()">
+            <svg viewBox="0 0 24 24"><path d="M23,5.5V20c0,2.2-1.8,4-4,4h-7.3c-1.08,0-2.1-0.43-2.85-1.19L1,14.83s1.26-1.23,1.3-1.25 c0.22-0.19,0.49-0.29,0.79-0.29c0.22,0,0.42,0.06,0.6,0.16L5,14.25V5.5C5,4.67,5.67,4,6.5,4S8,4.67,8,5.5v7h1V3.5 C9,2.67,9.67,2,10.5,2S12,2.67,12,3.5v9h1V4.5C13,3.67,13.67,3,14.5,3S16,3.67,16,4.5v8h1V5.5C17,4.67,17.67,4,18.5,4 S20,4.67,20,5.5z"/></svg>
+            <span class="key-badge">Spc</span>
+        </button>
+        <button class="nav-btn" id="nav-erase" onclick="setMode('erase')" onmouseenter="tip('Viskelæder (E)')" onmouseleave="defTip()">
+            <svg viewBox="0 0 24 24"><path d="M16.24,3.56L21.19,8.5C21.97,9.29 21.97,10.55 21.19,11.34L12,20.53C10.44,22.09 7.91,22.09 6.34,20.53L2.81,17C2.03,16.21 2.03,14.95 2.81,14.16L13.41,3.56C14.2,2.78 15.46,2.78 16.24,3.56M4.22,15.58L7.76,19.11C8.54,19.9 9.8,19.9 10.59,19.11L14.12,15.58L9.17,10.63L4.22,15.58Z"/></svg><span class="key-badge">E</span>
+        </button>
+        <button class="nav-btn" id="nav-bg" onclick="setMode('bg')" onmouseenter="tip('Flyt Baggrund (B)')" onmouseleave="defTip()">
+            <svg viewBox="0 0 24 24"><path d="M12,2C6.48,2 2,6.48 2,12C2,17.52 6.48,22 12,22C17.52,22 22,17.52 22,12C22,6.48 17.52,2 12,2M12,5C13.66,5 15,6.34 15,8C15,9.66 13.66,11 12,11C10.34,11 9,9.66 9,8C9,6.34 10.34,5 12,5M12,19.2C9.5,19.2 7.29,17.92 6,16C6.03,14 10,12.9 12,12.9C14,12.9 17.97,14 18,16C16.71,17.92 14.5,19.2 12,19.2Z"/></svg><span class="key-badge">B</span>
+        </button>
+        <button class="nav-btn" id="nav-color" onclick="setMode('color')" onmouseenter="tip('Farvejustering (C)')" onmouseleave="defTip()">
+            <svg viewBox="0 0 24 24"><path d="M12,3c-4.97,0-9,4.03-9,9s4.03,9,9,9c0.83,0,1.5-0.67,1.5-1.5c0-0.39-0.15-0.74-0.39-1.01c-0.23-0.26-0.38-0.61-0.38-0.99c0-0.83,0.67-1.5,1.5-1.5H16c2.76,0,5-2.24,5-5C21,5.24,16.97,3,12,3z"/></svg><span class="key-badge">C</span>
+        </button>
+        <button class="nav-btn" id="nav-save" onclick="setMode('save')" onmouseenter="tip('Gem (D)')" onmouseleave="defTip()">
+            <svg viewBox="0 0 24 24"><path d="M19,9h-4V3H9v6H5l7,7L19,9z M5,18v2h14v-2H5z"/></svg><span class="key-badge">D</span>
+        </button>
+    </div>
+
+    <div class="content-area">
+        <div id="view-files" class="tab-view active">
+            <div class="control-row"><div class="row-header">Forgrund</div><input type="file" id="fgInput" accept="image/*" class="action-btn"></div>
+            <div class="control-row"><div class="row-header">Baggrund</div><input type="file" id="bgInput" accept="image/*" class="action-btn"></div>
+        </div>
+        <div id="view-erase" class="tab-view">
+            <div class="control-row">
+                <div class="row-header"><span>Størrelse</span></div>
+                <div class="slider-wrap"><input type="range" id="brushSize" min="1" max="300" value="50"><input type="number" id="brushSizeNum" value="50"></div>
+            </div>
+            <div class="control-row">
+                <div class="row-header"><span>Blødhed (Feather)</span></div>
+                <div class="slider-wrap"><input type="range" id="brushSoft" min="0.01" max="1" step="0.01" value="0.5"><input type="number" id="brushSoftNum" value="0.5" step="0.01"></div>
+            </div>
+            <div class="control-row">
+                <div class="row-header"><span>Styrke % (Opacity)</span></div>
+                <div class="slider-wrap"><input type="range" id="brushOp" min="1" max="100" value="50"><input type="number" id="brushOpNum" value="50"></div>
+            </div>
+        </div>
+        <div id="view-bg" class="tab-view">
+            <div class="control-row">
+                <div class="row-header"><span style="color:#e1b12c;" onmouseenter="tip('Juster størrelse (Elastik)')" onmouseleave="defTip()">Skaler (Elastik)</span></div>
+                <div class="slider-wrap"><input type="range" id="joyScale" min="-50" max="50" value="0" onmouseenter="tip('Juster størrelse (Elastik)')" onmouseleave="defTip()"><input type="number" id="bgScaleNum" value="1.0" step="0.01"></div>
+            </div>
+            <div class="control-row">
+                <div class="row-header"><span onmouseenter="tip('Roter billede')" onmouseleave="defTip()">Rotation</span></div>
+                <div class="slider-wrap"><input type="range" id="bgRotate" min="-180" max="180" value="0" onmouseenter="tip('Roter billede')" onmouseleave="defTip()"><input type="number" id="bgRotateNum" value="0"></div>
+            </div>
+            <button class="action-btn" id="bgFlipBtn">Spejlvend ↔</button>
+        </div>
+        <div id="view-color" class="tab-view">
+             <div class="control-row"><div class="row-header"><span>Lys</span></div><div class="slider-wrap"><input type="range" id="bgBright" min="0" max="200" value="100"><input type="number" id="bgBrightNum" value="100"></div></div>
+             <div class="control-row"><div class="row-header"><span>Mætning</span></div><div class="slider-wrap"><input type="range" id="bgSat" min="0" max="200" value="100"><input type="number" id="bgSatNum" value="100"></div></div>
+             <div class="control-row"><div class="row-header"><span>Kontrast</span></div><div class="slider-wrap"><input type="range" id="bgContrast" min="0" max="200" value="100"><input type="number" id="bgContrastNum" value="100"></div></div>
+             <div class="control-row"><div class="row-header"><span>Nuance (Hue)</span></div><div class="slider-wrap"><input type="range" id="bgHue" min="-180" max="180" value="0"><input type="number" id="bgHueNum" value="0"></div></div>
+        </div>
+        <div id="view-save" class="tab-view">
+            <button id="savePngBtn" class="action-btn primary">Download PNG</button>
+            <button id="saveJpgBtn" class="action-btn">Download JPEG</button>
+        </div>
+        <div id="view-pan" class="tab-view">
+            <div style="text-align:center; color:#aaa; margin-top:10px;">
+                Træk i lærredet for at flytte visningen.<br>
+                <small>(Virker også med Space eller Midt-klik)</small>
+            </div>
+        </div>
+    </div>
+    <div class="status-bar" id="statusBar">Klar.</div>
+</div>
+
+<div id="helpPanel">
+    <h3>Hurtig Guide</h3>
+    <div class="step-item"><div class="step-num">I</div><div class="step-desc"><strong>Import:</strong> Vælg dine billeder. Du kan også trække filer direkte ind i browseren.</div></div>
+    <div class="step-item"><div class="step-num">Spc</div><div class="step-desc"><strong>Panorer:</strong> Flyt rundt på lærredet. Kan også gøres ved at holde Mellemrum nede.</div></div>
+    <div class="step-item"><div class="step-num">E</div><div class="step-desc"><strong>Viskelæder:</strong> Lav hullet i det forreste billede, hvor ansigtet skal være.</div></div>
+    <div class="step-item"><div class="step-num">B</div><div class="step-desc"><strong>Baggrund:</strong> Flyt, skaler og roter det bagerste billede, så det passer i hullet.</div></div>
+    <div class="step-item"><div class="step-num">C</div><div class="step-desc"><strong>Farve:</strong> Juster lys og farve på det bagerste billede, så det matcher.</div></div>
+    <div class="step-item"><div class="step-num">D</div><div class="step-desc"><strong>Gem:</strong> Download dit mesterværk.</div></div>
+    <button class="action-btn" onclick="toggleHelp()" style="margin-top:10px;">Luk Guide</button>
+</div>
+
+<div id="canvasContainer">
+    <canvas id="editorCanvas" width="800" height="600"></canvas>
+    <div id="brushCursor"><div id="brushInner"></div></div>
+</div>
+
+<div class="zoom-widget" id="zoomWidget"><span>Zoom:</span><input type="range" id="globalZoom" min="10" max="400" value="100" style="width:100px;"><span id="globalZoomVal">100%</span></div>
+
+<div class="copyright">Udviklet af N.Andersen og GemenAi © 2025. Ulovlig distribution eller forsøg herpå, herunder: Al uautoriseret kopiering, omfordeling eller tyveri af koden vil blive søgt korporligt afstraffet i videst muligt omfang.</div>
+
+<div id="dropOverlay">
+    <div class="drop-zones">
+        <div class="drop-zone left" id="zLeft"><span>Slip her for</span>FORGRUND</div>
+        <div class="drop-zone right" id="zRight"><span>Slip her for</span>BAGGRUND</div>
+    </div>
+</div>
+
+<script>
+    /** STATE */
+    const state = { mode:'files', x:0, y:0, scale:1, rotation:0, flipX:false, hue:0, bright:100, contrast:100, sat:100, zoom:1.0, panX:0, panY:0, uiScale:1.0, tipsOn:true, helpOn:false };
+    const layers = { bg:null, fg:null, bgImg:null, fgImg:null };
+    const canvas = document.getElementById('editorCanvas');
+    const ctx = canvas.getContext('2d', {willReadFrequently:true});
+    const panel = document.getElementById('uiPanel');
+    const brushCur = document.getElementById('brushCursor');
+    
+    // History
+    const historyStack = []; let redoStack = [];
+    
+    // Interaction
+    let isDragging = false; 
+    let lastX=0, lastY=0;
+    let tempPan = false; 
+
+    // Dynamic Tips - RESTORED Extended Descriptions
+    const modeTips = {
+        files: "Du kan også træk og slip billeder direkte ind",
+        erase: "Juster Viskelæderet og udvisk i forreste billede",
+        bg: "Venstreklik for at flytte bagerste billede",
+        color: "Juster Lys, Mætning, Kontrast og Nuance på bagerste billede",
+        pan: "Træk i lærredet for at flytte visningen",
+        save: "Gem dit mesterværk"
+    };
+
+    /** INIT */
+    function init(w, h) {
+        canvas.width=w; canvas.height=h;
+        layers.bg = document.createElement('canvas').getContext('2d');
+        layers.bg.canvas.width=w; layers.bg.canvas.height=h;
+        layers.fg = document.createElement('canvas').getContext('2d');
+        layers.fg.canvas.width=w; layers.fg.canvas.height=h;
+        state.x=w/2; state.y=h/2;
+        render(); updateView();
+    }
+    init(800,600);
+
+    /** CORE RENDER */
+    function render() {
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        if(layers.bgImg) {
+            const c=ctx; c.save();
+            c.filter=`hue-rotate(${state.hue}deg) contrast(${state.contrast}%) saturate(${state.sat}%) brightness(${state.bright}%)`;
+            c.translate(state.x, state.y); c.rotate(state.rotation*Math.PI/180);
+            c.scale(state.scale*(state.flipX?-1:1), state.scale);
+            c.drawImage(layers.bgImg, -layers.bgImg.width/2, -layers.bgImg.height/2);
+            c.restore();
+        }
+        if(layers.fgImg) ctx.drawImage(layers.fg.canvas, 0, 0);
+    }
+
+    /** MODES */
+    window.setMode = function(m) {
+        state.mode = m;
+        document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+        document.getElementById('nav-'+m).classList.add('active');
+        document.querySelectorAll('.tab-view').forEach(v=>v.classList.remove('active'));
+        document.getElementById('view-'+m).classList.add('active');
+        updateCursor();
+        defTip();
+    };
+
+    /** MOUSE/CANVAS HANDLING */
+    const cont = document.getElementById('canvasContainer');
+    
+    cont.addEventListener('mousedown', e => {
+        if(e.button === 1) { 
+            e.preventDefault(); tempPan=true; updateCursor(); isDragging=true; lastX=e.clientX; lastY=e.clientY; return; 
+        }
+        if(e.target !== canvas && state.mode !== 'bg' && state.mode !== 'pan') return;
+        
+        isDragging = true; lastX=e.clientX; lastY=e.clientY;
+        if(state.mode === 'erase' && !tempPan) erase(getMousePos(e), true);
+    });
+
+    window.addEventListener('mousemove', e => {
+        if(state.mode==='erase' && !tempPan) {
+            const z=state.zoom, size=parseFloat(el('brushSize').value)*z, soft=parseFloat(el('brushSoft').value);
+            brushCur.style.display='block'; brushCur.style.width=size+'px'; brushCur.style.height=size+'px';
+            brushCur.style.left=e.clientX+'px'; brushCur.style.top=e.clientY+'px';
+            const inner=1-soft;
+            document.getElementById('brushInner').style.transform=`translate(-50%,-50%) scale(${inner})`;
+            document.getElementById('brushInner').style.opacity = soft > 0 ? 0.3 : 0;
+        } else { brushCur.style.display='none'; }
+
+        if(!isDragging) return;
+
+        if(state.mode === 'pan' || tempPan) {
+            state.panX += e.clientX - lastX; state.panY += e.clientY - lastY;
+            updateView();
+        } else if(state.mode === 'bg') {
+            state.x += (e.clientX-lastX)/state.zoom; state.y += (e.clientY-lastY)/state.zoom;
+            render();
+        } else if(state.mode === 'erase') {
+            erase(getMousePos(e), false);
+        }
+        lastX=e.clientX; lastY=e.clientY;
+    });
+
+    window.addEventListener('mouseup', e => {
+        if(isDragging && state.mode !== 'pan' && !tempPan) saveHist();
+        isDragging=false;
+        if(e.button===1) { tempPan=false; updateCursor(); }
+    });
+
+    /** ERASE LOGIC */
+    let lastEraseX = null, lastEraseY = null;
+    function erase(pos, isStart) {
+        if(isStart) { lastEraseX=null; lastEraseY=null; }
+        const size = parseInt(el('brushSize').value);
+        if(lastEraseX !== null) {
+            const dist = Math.hypot(pos.x - lastEraseX, pos.y - lastEraseY);
+            if(dist < size * 0.15) return; 
+        }
+        const soft = parseFloat(el('brushSoft').value);
+        const alpha = parseInt(el('brushOp').value) / 100;
+        
+        layers.fg.save();
+        layers.fg.globalCompositeOperation = 'destination-out';
+        layers.fg.globalAlpha = alpha;
+        
+        const r = size/2;
+        const g = layers.fg.createRadialGradient(pos.x, pos.y, r*(1-soft), pos.x, pos.y, r);
+        g.addColorStop(0, 'black'); g.addColorStop(1, 'transparent');
+        layers.fg.fillStyle=g;
+        layers.fg.beginPath(); layers.fg.arc(pos.x, pos.y, r, 0, Math.PI*2); layers.fg.fill();
+        layers.fg.restore();
+        
+        lastEraseX = pos.x; lastEraseY = pos.y;
+        render();
+    }
+
+    /** UI DRAG & SCALE */
+    const dragHead = document.getElementById('dragHandle');
+    let uiDrag=false, uOffX=0, uOffY=0;
+    
+    dragHead.addEventListener('mousedown', e => {
+        if(e.target.tagName === 'BUTTON' || e.target.closest('button')) return;
+        uiDrag=true; 
+        const r = panel.getBoundingClientRect();
+        panel.style.transformOrigin = '0 0';
+        panel.style.left = r.left + 'px';
+        panel.style.top = r.top + 'px';
+        panel.style.transform = `scale(${state.uiScale})`;
+        uOffX = e.clientX - r.left;
+        uOffY = e.clientY - r.top;
+    });
+    
+    window.addEventListener('mousemove', e => {
+        if(uiDrag) {
+            panel.style.left = (e.clientX - uOffX) + 'px';
+            panel.style.top = (e.clientY - uOffY) + 'px';
+        }
+    });
+    window.addEventListener('mouseup', ()=>uiDrag=false);
+
+    // Stop propagation on buttons
+    ['uiScaleBtn','undoBtn','redoBtn','tipsBtn','helpBtn'].forEach(id => {
+        el(id).addEventListener('mousedown', e => e.stopPropagation());
+    });
+
+    // Toggle Tips
+    el('tipsBtn').onclick = (e) => {
+        state.tipsOn = !state.tipsOn;
+        el('statusBar').style.display = state.tipsOn ? 'flex' : 'none';
+        e.target.classList.toggle('active', state.tipsOn);
+        if(state.tipsOn) e.target.style.color = '#f1c40f'; else e.target.style.color = '';
+    }
+    el('tipsBtn').style.color = '#f1c40f'; 
+
+    // HELP MENU Logic
+    window.toggleHelp = function() {
+        state.helpOn = !state.helpOn;
+        const h = el('helpPanel');
+        const btn = el('helpBtn');
+        if(state.helpOn) {
+            h.style.display = 'flex';
+            // Ensure scale is applied correct when opening
+            h.style.transform = `translate(-50%, -50%) scale(${state.uiScale})`;
+            btn.style.color = '#f1c40f';
+        } else {
+            h.style.display = 'none';
+            btn.style.color = '';
+        }
+    };
+    el('helpBtn').onclick = toggleHelp;
+
+    // UI Scale Toggle
+    const scales=[1, 1.25, 1.5, 2, 3, 0.5, 0.8]; let sIdx=0;
+    const toggleScale = () => {
+        sIdx = (sIdx+1)%scales.length;
+        state.uiScale = scales[sIdx];
+        el('uiScaleBtn').innerText = state.uiScale + 'x';
+        
+        // Scale Main Panel
+        const isDragged = panel.style.transformOrigin === '0px 0px' || panel.style.left.includes('px');
+        if(isDragged) panel.style.transform = `scale(${state.uiScale})`;
+        else panel.style.transform = `translateX(-50%) scale(${state.uiScale})`;
+
+        // Scale Zoom Widget
+        el('zoomWidget').style.transform = `scale(${state.uiScale})`;
+        
+        // Scale Help Panel (Center Fixed)
+        el('helpPanel').style.transform = `translate(-50%, -50%) scale(${state.uiScale})`;
+    };
+    el('uiScaleBtn').onclick = (e) => { e.stopPropagation(); toggleScale(); };
+
+    /** SCROLL & ZOOM */
+    function updateView() { canvas.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`; }
+    
+    // Zoom Slider Fix - Direct Input
+    el('globalZoom').oninput = e => {
+        state.zoom = parseInt(e.target.value)/100;
+        el('globalZoomVal').innerText = Math.round(state.zoom*100)+'%';
+        updateView();
+    };
+
+    cont.addEventListener('wheel', e => {
+        e.preventDefault();
+        state.zoom = Math.max(0.1, Math.min(5, state.zoom + (e.deltaY>0?-0.1:0.1)));
+        el('globalZoom').value = state.zoom*100;
+        el('globalZoomVal').innerText = Math.round(state.zoom*100)+'%';
+        updateView();
+    }, {passive:false});
+
+    // Slider Scroll Fix for panel inputs
+    document.querySelectorAll('#uiPanel input[type="range"], #uiPanel input[type="number"]').forEach(elem => {
+        elem.addEventListener('wheel', e => {
+            e.stopPropagation(); e.preventDefault();
+            const step = parseFloat(elem.step)||1;
+            const val = parseFloat(elem.value) + (e.deltaY<0 ? step : -step);
+            elem.value = val;
+            elem.dispatchEvent(new Event('input'));
+        }, {passive:false});
+    });
+
+    /** JOYSTICK */
+    const joy = el('joyScale');
+    let baseScale=1;
+    joy.onmousedown = () => baseScale=state.scale;
+    joy.oninput = e => {
+        const v = parseFloat(e.target.value); 
+        const factor = (Math.sign(v) * Math.pow(Math.abs(v), 1.5)) * 0.001; 
+        state.scale = Math.max(0.01, baseScale + factor);
+        el('bgScaleNum').value = state.scale.toFixed(2);
+        render();
+    };
+    joy.onmouseup = () => { joy.value=0; saveHist(); };
+
+    /** HELPERS */
+    function el(id) { return document.getElementById(id); }
+    function getMousePos(e) { 
+        const r=canvas.getBoundingClientRect(); 
+        return { x:(e.clientX-r.left)/state.zoom, y:(e.clientY-r.top)/state.zoom }; 
+    }
+    function updateCursor() {
+        if(tempPan || state.mode==='pan') cont.style.cursor='all-scroll';
+        else if(state.mode==='bg') cont.style.cursor='move';
+        else if(state.mode==='erase') cont.style.cursor='none';
+        else cont.style.cursor='default';
+    }
+    window.tip = t => { if(state.tipsOn) el('statusBar').innerText = t; }
+    window.defTip = () => { if(state.tipsOn) el('statusBar').innerText = modeTips[state.mode] || "Klar."; }
+
+    // File IO
+    function handleFile(f, type) {
+        const r=new FileReader(); r.onload=e=>{
+            const img=new Image(); img.onload=()=>{
+                if(type==='fg'){ layers.fgImg=img; init(img.width,img.height); layers.fg.drawImage(img,0,0); setMode('erase'); }
+                else{ layers.bgImg=img; state.scale=1; state.x=canvas.width/2; state.y=canvas.height/2; setMode('bg'); }
+                saveHist(); render();
+            }; img.src=e.target.result;
+        }; r.readAsDataURL(f);
+    }
+    el('fgInput').onchange=e=>handleFile(e.target.files[0],'fg');
+    el('bgInput').onchange=e=>handleFile(e.target.files[0],'bg');
+    
+    // Drag Drop Logic Fixed
+    const drop = el('dropOverlay');
+    window.ondragover=e=>{e.preventDefault(); drop.style.display='block'; 
+        if(e.clientX < window.innerWidth/2) { el('zLeft').classList.add('active'); el('zRight').classList.remove('active'); }
+        else { el('zRight').classList.add('active'); el('zLeft').classList.remove('active'); }
+    };
+    window.ondragleave=e=>{if(!e.relatedTarget) drop.style.display='none';};
+    window.ondrop=e=>{
+        e.preventDefault(); drop.style.display='none';
+        const f=e.dataTransfer.files[0];
+        if(f && f.type.startsWith('image/')) handleFile(f, e.clientX < window.innerWidth/2 ? 'fg':'bg');
+    };
+
+    // History
+    function saveHist() { historyStack.push(JSON.stringify({fg:layers.fg.canvas.toDataURL(), state})); if(historyStack.length>20) historyStack.shift(); redoStack=[]; }
+    function undo() { if(historyStack.length>1) { redoStack.push(historyStack.pop()); restore(historyStack[historyStack.length-1]); } }
+    function redo() { if(redoStack.length>0) { const s=redoStack.pop(); historyStack.push(s); restore(s); } }
+    el('undoBtn').onclick=undo; el('redoBtn').onclick=redo;
+    
+    function restore(j) {
+        const d=JSON.parse(j); const prevZ=state.zoom, prevP={x:state.panX,y:state.panY}, prevUI=state.uiScale;
+        Object.assign(state, d.state); state.zoom=prevZ; state.panX=prevP.x; state.panY=prevP.y; state.uiScale=prevUI;
+        syncInputs();
+        
+        setMode(state.mode);
+        // Sync visual toggle state
+        if(!state.tipsOn) { el('statusBar').style.display='none'; el('tipsBtn').style.color=''; }
+        else { el('statusBar').style.display='flex'; el('tipsBtn').style.color='#f1c40f'; }
+        
+        const img = new Image(); img.onload = () => { layers.fg.clearRect(0,0,canvas.width,canvas.height); layers.fg.drawImage(img,0,0); render(); };
+        img.src = d.fg;
+    }
+    
+    // Save
+    el('savePngBtn').onclick=()=>{const a=document.createElement('a'); a.download='face.png'; a.href=canvas.toDataURL(); a.click();};
+    el('saveJpgBtn').onclick=()=>{
+        const c=document.createElement('canvas'); c.width=canvas.width; c.height=canvas.height;
+        const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(canvas,0,0);
+        const a=document.createElement('a'); a.download='face.jpg'; a.href=c.toDataURL('image/jpeg',0.9); a.click();
+    };
+
+    // Sync
+    function syncInputs() {
+        ['bgRotate','bgBright','bgSat','bgContrast','bgHue'].forEach(k=>{ el(k).value=state[k.replace('bg','').toLowerCase()=='rotate'?'rotation':k.replace('bg','').toLowerCase()]; });
+        el('bgScaleNum').value=state.scale.toFixed(2);
+    }
+    function bind(id,p){ const s=el(id),n=el(id+'Num'); const f=v=>{state[p]=v; render();}; s.oninput=()=>f(n.value=s.value); n.oninput=()=>f(s.value=n.value); s.onchange=saveHist; n.onchange=saveHist; }
+    bind('bgRotate','rotation'); bind('bgBright','bright'); bind('bgSat','sat'); bind('bgContrast','contrast'); bind('bgHue','hue');
+    ['brushSize','brushSoft','brushOp'].forEach(k=>{const s=el(k),n=el(k+'Num'); s.oninput=()=>n.value=s.value; n.oninput=()=>s.value=n.value;});
+    el('bgFlipBtn').onclick=()=>{state.flipX=!state.flipX; render(); saveHist();};
+    
+    // Keys
+    window.onkeydown=e=>{
+        const k=e.key.toLowerCase();
+        if(k==='tab') { e.preventDefault(); toggleScale(); return; }
+        if(e.target.tagName==='INPUT')return;
+        
+        if(k===' ') { e.preventDefault(); tempPan=true; updateCursor(); }
+        if(k==='i') setMode('files'); if(k==='e') setMode('erase'); if(k==='b') setMode('bg'); if(k==='c') setMode('color'); if(k==='d') setMode('save');
+        if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();el('undoBtn').click();}
+        if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();el('redoBtn').click();}
+    };
+    window.onkeyup=e=>{ if(e.key===' '){ tempPan=false; updateCursor(); }};
+
+    saveHist(); setMode('files');
+</script>
+</body>
+</html>
